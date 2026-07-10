@@ -1,5 +1,5 @@
 // Bump the version whenever any cached file changes, so clients pick up updates.
-const CACHE = 'mind-v1';
+const CACHE = 'mind-v2';
 const ASSETS = [
     './',
     './index.html',

@@ -149,6 +149,25 @@
         .step { display: none; }
         .step.open { display: block; }
 
+        /* ---- Toggle switch ---- */
+        .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .switch-row { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+        .switch-row .switch-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+        .switch-row input { position: absolute; opacity: 0; width: 0; height: 0; }
+        .switch-track {
+            width: 44px; height: 26px; border-radius: 13px;
+            background: var(--border); position: relative; transition: background 0.18s;
+            flex: 0 0 auto;
+        }
+        .switch-track::after {
+            content: ''; position: absolute; top: 2px; left: 2px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+            transition: transform 0.18s;
+        }
+        .switch-row input:checked + .switch-track { background: var(--accent); }
+        .switch-row input:checked + .switch-track::after { transform: translateX(18px); }
+
         /* ---- History ---- */
         .day-group h3 { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 18px 4px 8px; }
         .day-group h3 .day-count { font-weight: 500; text-transform: none; letter-spacing: 0; }
@@ -297,8 +316,15 @@
             </div>
 
             <div class="card step" id="stepTalkback">
-                <h2>Talk back</h2>
-                <p class="hint">Tap a starter to add it, then make it your own.</p>
+                <div class="card-head">
+                    <h2>Talk back</h2>
+                    <label class="switch-row">
+                        <span class="switch-label">Suggestions</span>
+                        <input type="checkbox" id="tbSuggestToggle" checked onchange="setTbSuggestionsEnabled(this.checked)">
+                        <span class="switch-track"></span>
+                    </label>
+                </div>
+                <p class="hint" id="tbHint">Tap a starter to add it, then make it your own.</p>
                 <div id="tbSuggestions"></div>
                 <textarea id="inTalkback" placeholder="Your rational response…"></textarea>
                 <div style="margin-top:12px; display:flex; gap:8px;">
@@ -643,9 +669,31 @@
         }
     }
 
+    const PREFS_KEY = 'mindTripleColumn_prefs';
+
+    function loadPrefs() {
+        try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); }
+        catch (e) { return {}; }
+    }
+
+    function tbSuggestionsEnabled() { return loadPrefs().tbSuggestions !== false; }
+
+    function setTbSuggestionsEnabled(on) {
+        const p = loadPrefs();
+        p.tbSuggestions = on;
+        localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+        renderTalkbackSuggestions();
+    }
+
     function renderTalkbackSuggestions() {
         const box = document.getElementById('tbSuggestions');
         box.innerHTML = '';
+        document.getElementById('tbSuggestToggle').checked = tbSuggestionsEnabled();
+        if (!tbSuggestionsEnabled()) {
+            document.getElementById('tbHint').textContent = 'Suggestions are off — answer the thought in your own words.';
+            return;
+        }
+        document.getElementById('tbHint').textContent = 'Tap a starter to add it, then make it your own.';
         for (const s of suggestTalkbacks([...selected])) {
             const b = document.createElement('button');
             b.className = 'tb-suggestion';
