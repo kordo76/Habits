@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Mind — Triple Column</title>
+    <meta name="description" content="Track thoughts, spot cognitive distortions, and talk back — based on Dr. David Burns' Triple Column Technique.">
+    <meta name="theme-color" content="#2a7d6f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Mind">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <link rel="icon" href="./icon-192.png">
+    <style>
+        :root {
+            --bg: #f4f7f6;
+            --surface: #ffffff;
+            --ink: #1f2933;
+            --ink-2: #52514e;
+            --muted: #898781;
+            --border: #e2e8e6;
+            --accent: #2a7d6f;
+            --accent-dark: #1f6154;
+            --accent-soft: #e2f0ed;
+            --suggest: #f0e9d8;
+            --suggest-ink: #7a5c12;
+            --danger: #c24d4d;
+            --chart-series: #2a78d6;
+            --chart-grid: #e1e0d9;
+            --chart-baseline: #c3c2b7;
+            --radius: 14px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        html { height: 100%; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            line-height: 1.45;
+            min-height: 100%;
+            padding-bottom: calc(72px + env(safe-area-inset-bottom));
+        }
+
+        header.app-header {
+            padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
+            background: var(--bg);
+        }
+        header.app-header h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; }
+        header.app-header p { font-size: 0.8rem; color: var(--muted); }
+
+        main { padding: 4px 14px 24px; max-width: 640px; margin: 0 auto; }
+
+        .view { display: none; }
+        .view.active { display: block; animation: fadein 0.18s ease; }
+        @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+
+        .card h2 { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+        .card .hint { font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; }
+
+        label.field-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--ink-2); margin: 10px 0 5px; }
+
+        input[type="text"], textarea {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 12px;
+            font-size: 16px; /* prevents iOS zoom-on-focus */
+            font-family: inherit;
+            background: #fbfdfc;
+            color: var(--ink);
+        }
+        textarea { min-height: 84px; resize: vertical; }
+        input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(42,125,111,0.15); }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: none; border-radius: 12px; cursor: pointer;
+            font-family: inherit; font-size: 0.95rem; font-weight: 600;
+            padding: 12px 18px; min-height: 46px;
+            background: var(--accent); color: #fff;
+        }
+        .btn:active { background: var(--accent-dark); }
+        .btn.block { width: 100%; }
+        .btn.ghost { background: var(--accent-soft); color: var(--accent-dark); }
+        .btn.subtle { background: transparent; color: var(--accent-dark); border: 1px solid var(--border); }
+        .btn.small { padding: 7px 12px; min-height: 34px; font-size: 0.82rem; border-radius: 9px; }
+        .btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--border); }
+        .btn:disabled { opacity: 0.45; cursor: default; }
+
+        /* ---- Tally card ---- */
+        .tally-card { display: flex; align-items: center; gap: 14px; }
+        .tally-num { font-size: 2.1rem; font-weight: 700; min-width: 52px; text-align: center; }
+        .tally-info { flex: 1; }
+        .tally-info h2 { font-size: 0.9rem; }
+        .tally-info p { font-size: 0.75rem; color: var(--muted); }
+        .tally-btns { display: flex; flex-direction: column; gap: 6px; }
+
+        /* ---- Distortion chips ---- */
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            border: 1.5px solid var(--border); border-radius: 20px;
+            background: var(--surface); color: var(--ink-2);
+            padding: 7px 6px 7px 12px; font-size: 0.82rem; font-weight: 500;
+            cursor: pointer; user-select: none;
+        }
+        .chip .info-dot {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border-radius: 50%;
+            font-size: 0.72rem; font-style: italic; font-family: Georgia, serif;
+            background: var(--bg); color: var(--muted); border: none; cursor: pointer;
+        }
+        .chip.suggested { border-color: #d9c680; background: var(--suggest); color: var(--suggest-ink); }
+        .chip.suggested .info-dot { background: rgba(255,255,255,0.7); }
+        .chip.selected { border-color: var(--accent); background: var(--accent); color: #fff; }
+        .chip.selected .info-dot { background: rgba(255,255,255,0.25); color: #fff; }
+        .chip .spark { font-size: 0.7rem; }
+
+        .chip-static {
+            display: inline-block; border-radius: 14px; padding: 3px 10px;
+            font-size: 0.72rem; font-weight: 600;
+            background: var(--accent-soft); color: var(--accent-dark);
+        }
+
+        /* ---- Talk-back suggestions ---- */
+        .tb-suggestion {
+            display: block; width: 100%; text-align: left;
+            border: 1px dashed var(--border); border-radius: 10px;
+            background: #fbfdfc; color: var(--ink-2);
+            padding: 10px 12px; margin-bottom: 8px;
+            font-size: 0.85rem; font-family: inherit; cursor: pointer;
+        }
+        .tb-suggestion:active { background: var(--accent-soft); border-color: var(--accent); }
+        .tb-suggestion .tb-add { color: var(--accent-dark); font-weight: 700; margin-right: 6px; }
+
+        .step { display: none; }
+        .step.open { display: block; }
+
+        /* ---- Toggle switch ---- */
+        .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .switch-row { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+        .switch-row .switch-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+        .switch-row input { position: absolute; opacity: 0; width: 0; height: 0; }
+        .switch-track {
+            width: 44px; height: 26px; border-radius: 13px;
+            background: var(--border); position: relative; transition: background 0.18s;
+            flex: 0 0 auto;
+        }
+        .switch-track::after {
+            content: ''; position: absolute; top: 2px; left: 2px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+            transition: transform 0.18s;
+        }
+        .switch-row input:checked + .switch-track { background: var(--accent); }
+        .switch-row input:checked + .switch-track::after { transform: translateX(18px); }
+
+        /* ---- History ---- */
+        .day-group h3 { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 18px 4px 8px; }
+        .day-group h3 .day-count { font-weight: 500; text-transform: none; letter-spacing: 0; }
+        .entry-card { cursor: pointer; }
+        .entry-time { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
+        .entry-thought { font-size: 0.92rem; font-weight: 500; }
+        .entry-card.collapsed .entry-thought { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .entry-chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
+        .entry-detail { display: none; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+        .entry-card.expanded .entry-detail { display: block; }
+        .entry-detail h4 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 8px 0 3px; }
+        .entry-detail p { font-size: 0.88rem; white-space: pre-wrap; }
+        .entry-detail .talkback-text { color: var(--accent-dark); }
+        .entry-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+        .empty-state { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 32px 16px; }
+
+        /* ---- Stats ---- */
+        .stat-tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+        .stat-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 10px; text-align: center; }
+        .stat-tile .stat-value { font-size: 1.5rem; font-weight: 700; }
+        .stat-tile .stat-label { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+        .chart-wrap { position: relative; }
+        .bars { display: flex; align-items: flex-end; gap: 3px; height: 130px; border-bottom: 1px solid var(--chart-baseline); padding: 14px 2px 0; }
+        .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; cursor: pointer; }
+        .bar { width: 100%; max-width: 22px; background: var(--chart-series); border-radius: 4px 4px 0 0; min-height: 0; transition: height 0.25s ease; }
+        .bar.zero { background: transparent; }
+        .bar-toplabel { font-size: 0.62rem; color: var(--ink-2); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+        .bar-xlabels { display: flex; gap: 3px; padding: 4px 2px 0; }
+        .bar-xlabel { flex: 1; text-align: center; font-size: 0.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .bar-col.today .bar { background: var(--accent); }
+        .chart-tooltip {
+            position: absolute; transform: translate(-50%, -100%); pointer-events: none;
+            background: var(--ink); color: #fff; font-size: 0.72rem;
+            padding: 5px 9px; border-radius: 7px; white-space: nowrap; display: none; z-index: 5;
+        }
+
+        .freq-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .freq-name { flex: 0 0 44%; font-size: 0.78rem; color: var(--ink-2); }
+        .freq-track { flex: 1; height: 12px; }
+        .freq-fill { height: 100%; background: var(--chart-series); border-radius: 0 4px 4px 0; min-width: 2px; }
+        .freq-count { flex: 0 0 22px; font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+
+        /* ---- Learn ---- */
+        .learn-item { margin-bottom: 4px; }
+        .learn-item summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; padding: 11px 4px; list-style: none; display: flex; align-items: center; gap: 8px; }
+        .learn-item summary::-webkit-details-marker { display: none; }
+        .learn-item summary .num { color: var(--accent); font-variant-numeric: tabular-nums; flex: 0 0 26px; }
+        .learn-item[open] summary { color: var(--accent-dark); }
+        .learn-body { padding: 0 4px 12px 34px; font-size: 0.85rem; color: var(--ink-2); }
+        .learn-body .example { margin-top: 6px; font-style: italic; color: var(--muted); }
+
+        /* ---- Bottom sheet ---- */
+        .sheet-backdrop {
+            position: fixed; inset: 0; background: rgba(31,41,51,0.4);
+            display: none; z-index: 40;
+        }
+        .sheet-backdrop.open { display: block; }
+        .sheet {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+            background: var(--surface); border-radius: 18px 18px 0 0;
+            padding: 10px 20px calc(24px + env(safe-area-inset-bottom));
+            transform: translateY(105%); transition: transform 0.22s ease;
+            max-height: 70vh; overflow-y: auto;
+        }
+        .sheet.open { transform: none; }
+        .sheet .grabber { width: 38px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 14px; }
+        .sheet h3 { font-size: 1.05rem; margin-bottom: 8px; }
+        .sheet p { font-size: 0.9rem; color: var(--ink-2); margin-bottom: 10px; }
+        .sheet .example { font-style: italic; color: var(--muted); }
+
+        /* ---- Tab bar ---- */
+        nav.tabbar {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+            display: flex; background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .tab {
+            flex: 1; border: none; background: none; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 2px;
+            padding: 9px 0 7px; font-family: inherit;
+            font-size: 0.64rem; font-weight: 600; color: var(--muted);
+        }
+        .tab .tab-icon { font-size: 1.25rem; line-height: 1; }
+        .tab.active { color: var(--accent-dark); }
+
+        /* ---- Toast ---- */
+        .toast {
+            position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+            transform: translateX(-50%) translateY(10px);
+            background: var(--ink); color: #fff; font-size: 0.82rem;
+            padding: 9px 16px; border-radius: 20px; opacity: 0;
+            transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 60;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%); }
+
+        .io-row { display: flex; gap: 8px; }
+        .io-row .btn { flex: 1; }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <h1 id="headerTitle">Mind</h1>
+        <p id="headerSub">Triple Column — notice, name, talk back</p>
+    </header>
+
+    <main>
+        <!-- ============ NEW ENTRY ============ -->
+        <section id="view-new" class="view active">
+            <div class="card tally-card">
+                <div class="tally-num" id="tallyToday">0</div>
+                <div class="tally-info">
+                    <h2>Negative thoughts today</h2>
+                    <p>Count every one you notice — even without writing it down.</p>
+                </div>
+                <div class="tally-btns">
+                    <button class="btn small" onclick="addTally(1)">+1</button>
+                    <button class="btn small subtle" onclick="addTally(-1)">undo</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 id="entryFormTitle">New entry</h2>
+                <p class="hint">Write the thought exactly as it sounded in your head.</p>
+
+                <label class="field-label" for="inSituation">Situation <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+                <input type="text" id="inSituation" placeholder="What was happening?">
+
+                <label class="field-label" for="inThought">Automatic thought</label>
+                <textarea id="inThought" placeholder="What went through your mind?"></textarea>
+
+                <div style="margin-top:12px">
+                    <button class="btn block" id="btnAnalyze" onclick="analyzeThought()">Suggest distortions →</button>
+                </div>
+            </div>
+
+            <div class="card step" id="stepDistortions">
+                <h2>Distortions</h2>
+                <p class="hint" id="distortionHint">Tap to select all that apply. Tap <em>i</em> for the definition.</p>
+                <div class="chips" id="distortionChips"></div>
+                <div style="margin-top:14px">
+                    <button class="btn block" onclick="openTalkbackStep()">Suggest talk-backs →</button>
+                </div>
+            </div>
+
+            <div class="card step" id="stepTalkback">
+                <div class="card-head">
+                    <h2>Talk back</h2>
+                    <label class="switch-row">
+                        <span class="switch-label">Suggestions</span>
+                        <input type="checkbox" id="tbSuggestToggle" checked onchange="setTbSuggestionsEnabled(this.checked)">
+                        <span class="switch-track"></span>
+                    </label>
+                </div>
+                <p class="hint" id="tbHint">Tap a starter to add it, then make it your own.</p>
+                <div id="tbSuggestions"></div>
+                <textarea id="inTalkback" placeholder="Your rational response…"></textarea>
+                <div style="margin-top:12px; display:flex; gap:8px;">
+                    <button class="btn block" id="btnSave" onclick="saveEntry()">Save entry</button>
+                    <button class="btn subtle" onclick="resetForm()">Clear</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ HISTORY ============ -->
+        <section id="view-history" class="view">
+            <div id="historyList"></div>
+            <div class="card">
+                <h2>Backup</h2>
+                <p class="hint">Your data lives only on this device. Export a backup now and then.</p>
+                <div class="io-row">
+                    <button class="btn ghost" onclick="exportData()">Export JSON</button>
+                    <button class="btn subtle" onclick="document.getElementById('importFile').click()">Import</button>
+                </div>
+                <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importData(event)">
+            </div>
+        </section>
+
+        <!-- ============ STATS ============ -->
+        <section id="view-stats" class="view">
+            <div class="stat-tiles">
+                <div class="stat-tile"><div class="stat-value" id="statToday">0</div><div class="stat-label">today</div></div>
+                <div class="stat-tile"><div class="stat-value" id="statWeek">0</div><div class="stat-label">last 7 days</div></div>
+                <div class="stat-tile"><div class="stat-value" id="statStreak">0</div><div class="stat-label">day streak talking back</div></div>
+            </div>
+
+            <div class="card">
+                <h2>Daily negative thoughts</h2>
+                <p class="hint">Last 14 days (entries + quick tallies). Expect the count to rise as you notice more, then fall.</p>
+                <div class="chart-wrap">
+                    <div class="bars" id="barsRow"></div>
+                    <div class="bar-xlabels" id="barsLabels"></div>
+                    <div class="chart-tooltip" id="chartTooltip"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Your most frequent distortions</h2>
+                <p class="hint">Knowing your patterns is half the battle.</p>
+                <div id="freqList"></div>
+            </div>
+        </section>
+
+        <!-- ============ LEARN ============ -->
+        <section id="view-learn" class="view">
+            <div class="card">
+                <h2>The Triple Column Technique</h2>
+                <p class="hint" style="margin-bottom:0">
+                    From <em>Feeling Good</em> by Dr. David Burns. When you feel upset, write down the
+                    <strong>automatic thought</strong> going through your mind, identify which
+                    <strong>cognitive distortions</strong> it contains, and then write a
+                    <strong>rational response</strong> — a believable talk-back that corrects the distortion.
+                    Doing this on paper (or here) trains your mind to catch and answer distorted thoughts
+                    automatically. Counting your daily negative thoughts builds the same awareness: the number
+                    typically rises for a while as you get better at noticing, then declines.
+                </p>
+            </div>
+            <div class="card" id="learnList"></div>
+        </section>
+    </main>
+
+    <nav class="tabbar">
+        <button class="tab active" data-view="new" onclick="switchView('new')"><span class="tab-icon">✎</span>New</button>
+        <button class="tab" data-view="history" onclick="switchView('history')"><span class="tab-icon">☰</span>History</button>
+        <button class="tab" data-view="stats" onclick="switchView('stats')"><span class="tab-icon">▤</span>Stats</button>
+        <button class="tab" data-view="learn" onclick="switchView('learn')"><span class="tab-icon">✦</span>Learn</button>
+    </nav>
+
+    <div class="sheet-backdrop" id="sheetBackdrop" onclick="closeSheet()"></div>
+    <div class="sheet" id="sheet">
+        <div class="grabber"></div>
+        <div id="sheetContent"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    'use strict';
+
+    /* ================================================================
+       DOMAIN DATA — Dr. Burns' ten cognitive distortions.
+       (Jumping to Conclusions is split into its two forms, Mind Reading
+       and Fortune Telling, so each can be selected and answered on its own.)
+       ================================================================ */
+    const DISTORTIONS = [
+        {
+            id: 'all-or-nothing', name: 'All-or-Nothing Thinking', num: '1',
+            def: 'You see things in black-and-white categories. If your performance falls short of perfect, you see yourself as a total failure. There is no middle ground.',
+            example: '“I ate one cookie off my plan — the whole diet is ruined.”',
+            patterns: [
+                [/\b(completely|totally|entirely|perfect(ly)?|ruined|useless|pointless)\b/i, 2],
+                [/\b(all|nothing|everything|either|zero)\b/i, 1],
+                [/\btotal (failure|disaster|waste)\b/i, 3]
+            ],
+            talkbacks: [
+                'Think in shades of gray: on a scale of 0–100, how much of this actually went wrong?',
+                'Was it truly ALL bad? Name one part that went okay.',
+                'Partial success is still success. What did I get partly right?'
+            ]
+        },
+        {
+            id: 'overgeneralization', name: 'Overgeneralization', num: '2',
+            def: 'You see a single negative event as a never-ending pattern of defeat, using words like “always” or “never.”',
+            example: '“I got turned down once — I’ll never get it right, this always happens to me.”',
+            patterns: [
+                [/\b(always|never|every ?time|everyone|everybody|no ?one|nobody)\b/i, 3],
+                [/\b(again|typical|as usual|story of my life|keeps? happening)\b/i, 2]
+            ],
+            talkbacks: [
+                'Is one event really a never-ending pattern — or just one event?',
+                'What is the actual evidence this ALWAYS happens? List the exceptions.',
+                'Replace “always/never” with “this time” and re-read the thought.'
+            ]
+        },
+        {
+            id: 'mental-filter', name: 'Mental Filter', num: '3',
+            def: 'You pick out a single negative detail and dwell on it exclusively, so your vision of all reality becomes darkened — like a drop of ink discoloring a whole beaker of water.',
+            example: '“Among all the comments, I can only think about the one criticism.”',
+            patterns: [
+                [/\b(can'?t stop (thinking|replaying)|keep (thinking|replaying|going over))\b/i, 3],
+                [/\b(the only thing|all i can think|obsess(ing|ed)?|dwelling)\b/i, 2]
+            ],
+            talkbacks: [
+                'Am I filtering out the positives? List three things that went fine in the same situation.',
+                'If I zoom out from this one detail, what does the whole picture actually look like?'
+            ]
+        },
+        {
+            id: 'disqualifying-positive', name: 'Disqualifying the Positive', num: '4',
+            def: 'You reject positive experiences by insisting they “don’t count.” This lets you maintain a negative belief even when your everyday experience contradicts it.',
+            example: '“They only said it to be nice.” / “That went well, but it was just luck.”',
+            patterns: [
+                [/\b(doesn'?t count|don'?t count)\b/i, 3],
+                [/\b(just (luck|lucky|being (nice|polite|kind))|only because|anyone could|they have to say)\b/i, 2],
+                [/\bbut that('?s| was) (easy|nothing|different)\b/i, 2]
+            ],
+            talkbacks: [
+                'Would I dismiss this so quickly if it happened to a friend?',
+                'What if the positive simply counts? Accept it at face value and see what changes.'
+            ]
+        },
+        {
+            id: 'mind-reading', name: 'Mind Reading', num: '5a',
+            def: 'A form of Jumping to Conclusions: you arbitrarily conclude that someone is reacting negatively to you — without checking whether it’s true.',
+            example: '“She didn’t say hi. She must be angry with me.”',
+            patterns: [
+                [/\b(he|she|they|everyone|people)\s+(must|probably|surely|obviously)?\s*(think|thinks|hate|hates|despise)s?\b/i, 3],
+                [/\b(judging me|doesn'?t like me|don'?t like me|mad at me|angry (with|at) me|disappointed in me|laughing at me)\b/i, 3]
+            ],
+            talkbacks: [
+                'What hard evidence do I have about what they are actually thinking?',
+                'Could there be another explanation for their behavior that has nothing to do with me?',
+                'Could I simply ask, instead of assuming?'
+            ]
+        },
+        {
+            id: 'fortune-telling', name: 'Fortune Telling', num: '5b',
+            def: 'The other form of Jumping to Conclusions: you predict that things will turn out badly and treat the prediction as an established fact.',
+            example: '“I just know I’ll freeze up during the presentation.”',
+            patterns: [
+                [/\b(will|going to|gonna)\s+\w*\s*(fail|go wrong|be a disaster|mess (it |this )?up|hate|reject|fire|leave|laugh)/i, 3],
+                [/\b(i('| a)?ll never|it'?s hopeless|no point|what'?s the point|doomed|bound to fail)\b/i, 3],
+                [/\bi (just )?know (it|i)('?ll| will)?\b/i, 2]
+            ],
+            talkbacks: [
+                'I am predicting the future without evidence. What are the other possible outcomes?',
+                'How many of my past catastrophic predictions actually came true?',
+                'Even if it did go wrong — I would cope. I have before.'
+            ]
+        },
+        {
+            id: 'magnification', name: 'Magnification / Minimization', num: '6',
+            def: 'The “binocular trick”: you exaggerate the importance of your errors or fears (catastrophizing), or shrink your own good qualities until they seem tiny.',
+            example: '“This mistake will ruin my whole career.”',
+            patterns: [
+                [/\b(disaster|catastroph\w*|terrible|awful|horrible|horrendous|unbearable|worst)\b/i, 3],
+                [/\b(can'?t (stand|handle|bear|take)|ruin(ed|s)? (my|every)|end of the world)\b/i, 3],
+                [/\b(huge|enormous) (mistake|failure|problem)\b/i, 2]
+            ],
+            talkbacks: [
+                'Will this matter in a week? A month? A year?',
+                'Am I looking through the binoculars — magnifying the bad and shrinking the good?',
+                'On an honest 0–100 scale of truly awful things, where does this rank?'
+            ]
+        },
+        {
+            id: 'emotional-reasoning', name: 'Emotional Reasoning', num: '7',
+            def: 'You assume your negative emotions reflect the way things really are: “I feel it, therefore it must be true.”',
+            example: '“I feel like a burden, so I must be one.”',
+            patterns: [
+                [/\bi feel (like|that|as if|as though)\b/i, 3],
+                [/\b(i just feel|it feels like|i feel so)\b/i, 2],
+                [/\bi feel\b.*\b(so it|therefore|must be)\b/i, 3]
+            ],
+            talkbacks: [
+                'Feelings are not facts. Setting the feeling aside, what does the evidence actually say?',
+                'I feel this way because of my thoughts — and thoughts can be distorted.'
+            ]
+        },
+        {
+            id: 'should-statements', name: 'Should Statements', num: '8',
+            def: 'You try to motivate yourself with shoulds, musts and oughts, as if you had to be punished into doing anything. Aimed at yourself they produce guilt; aimed at others, anger and resentment.',
+            example: '“I should be over this by now.” / “He shouldn’t be so difficult.”',
+            patterns: [
+                [/\b(should(n'?t)?|shouldn'?t)\b/i, 3],
+                [/\b(must|ought to|have to|has to|supposed to)\b/i, 2]
+            ],
+            talkbacks: [
+                'Swap “should” for “it would be nice if…” and notice how the pressure changes.',
+                'Says who? Is this a real rule, or a stick I am beating myself with?',
+                '“It would be preferable if…” — same goal, less punishment.'
+            ]
+        },
+        {
+            id: 'labeling', name: 'Labeling & Mislabeling', num: '9',
+            def: 'An extreme form of overgeneralization: instead of describing your error, you attach a negative label to yourself — “I’m a loser” — or describe events in emotionally loaded language.',
+            example: '“I’m an idiot” — instead of “I made a mistake.”',
+            patterns: [
+                [/\bi('?m| am)\b[^.!?\n]{0,24}\b(failure|loser|idiot|stupid|mess|fraud|burden|weakling|coward)\b/i, 3],
+                [/\bi('?m| am)\b[^.!?\n]{0,24}\b(useless|worthless|pathetic|hopeless|broken|weak|lazy|horrible|terrible)\b/i, 3],
+                [/\b(he|she|they)('?s| is| are) (a |an |such a )?\w*(jerk|idiot|monster|loser)\b/i, 2]
+            ],
+            talkbacks: [
+                'Label the behavior, not the person: I DID something — I am not something.',
+                'Would a single act define anyone else this way? Then it doesn’t define me either.',
+                'What is the accurate, unloaded description of what actually happened?'
+            ]
+        },
+        {
+            id: 'personalization', name: 'Personalization', num: '10',
+            def: 'You see yourself as the cause of a negative external event which, in fact, you were not primarily responsible for.',
+            example: '“My son is struggling at school — I must be a bad parent.”',
+            patterns: [
+                [/\b(my fault|because of me|i('?m| am) to blame|i caused|i ruined)\b/i, 3],
+                [/\b(if only i|i let (them|him|her|everyone) down|i('?m| am) responsible for (his|her|their))\b/i, 2]
+            ],
+            talkbacks: [
+                'Am I really the CAUSE, or just one influence among many? List the other factors.',
+                'Responsibility pie: what share honestly belongs to me, to others, to circumstances?',
+                'Influence is not control. I can care about the outcome without owning all of it.'
+            ]
+        }
+    ];
+
+    const byId = Object.fromEntries(DISTORTIONS.map(d => [d.id, d]));
+
+    /* ================================================================
+       SUGGESTION ENGINE — pure functions, so an AI-powered backend can
+       replace these later behind the same interface.
+       ================================================================ */
+    function suggestDistortions(text) {
+        const scores = [];
+        for (const d of DISTORTIONS) {
+            let score = 0;
+            for (const [re, w] of d.patterns) if (re.test(text)) score += w;
+            if (score > 0) scores.push({ id: d.id, score });
+        }
+        scores.sort((a, b) => b.score - a.score);
+        return scores.slice(0, 3);
+    }
+
+    function suggestTalkbacks(distortionIds) {
+        const out = [];
+        for (const id of distortionIds) {
+            const d = byId[id];
+            if (d) for (const t of d.talkbacks) out.push({ distortion: d.name, text: t });
+        }
+        return out;
+    }
+
+    /* ================================================================
+       STORAGE
+       ================================================================ */
+    const STORAGE_KEY = 'mindTripleColumn';
+
+    function loadStore() {
+        try {
+            const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            return { entries: s.entries || [], tallies: s.tallies || {} };
+        } catch (e) { return { entries: [], tallies: {} }; }
+    }
+    function saveStore(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+
+    function dateKey(ts) {
+        const d = ts ? new Date(ts) : new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function todayKey() { return dateKey(); }
+
+    function countForDay(store, key) {
+        const entries = store.entries.filter(e => dateKey(e.ts) === key).length;
+        return entries + (store.tallies[key] || 0);
+    }
+
+    /* ================================================================
+       NEW ENTRY FLOW
+       ================================================================ */
+    let selected = new Set();      // selected distortion ids
+    let suggestedIds = new Set();  // last engine suggestions
+    let editingId = null;          // entry id being edited, or null
+
+    function analyzeThought() {
+        const thought = document.getElementById('inThought').value.trim();
+        if (!thought) { toast('Write the thought first'); return; }
+
+        const suggestions = suggestDistortions(thought + ' ' + document.getElementById('inSituation').value);
+        suggestedIds = new Set(suggestions.map(s => s.id));
+        // Pre-select the engine's suggestions (user confirms by adjusting)
+        if (!editingId || selected.size === 0) selected = new Set(suggestedIds);
+
+        document.getElementById('distortionHint').innerHTML = suggestedIds.size
+            ? '✨ marks my suggestions — confirm or adjust, then continue. Tap <em>i</em> for definitions.'
+            : 'No obvious match — pick the distortion(s) yourself. Tap <em>i</em> for definitions.';
+
+        renderChips();
+        document.getElementById('stepDistortions').classList.add('open');
+        document.getElementById('stepDistortions').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderChips() {
+        const wrap = document.getElementById('distortionChips');
+        wrap.innerHTML = '';
+        // suggested chips first, in engine order, then the rest in Burns order
+        const order = [...DISTORTIONS].sort((a, b) =>
+            (suggestedIds.has(b.id) ? 1 : 0) - (suggestedIds.has(a.id) ? 1 : 0));
+        for (const d of order) {
+            const chip = document.createElement('span');
+            chip.className = 'chip' + (selected.has(d.id) ? ' selected' : (suggestedIds.has(d.id) ? ' suggested' : ''));
+            chip.innerHTML = (suggestedIds.has(d.id) ? '<span class="spark">✨</span>' : '') +
+                escapeHtml(d.name) + '<button class="info-dot" aria-label="definition">i</button>';
+            chip.onclick = (ev) => {
+                if (ev.target.classList.contains('info-dot')) { openSheet(d.id); return; }
+                selected.has(d.id) ? selected.delete(d.id) : selected.add(d.id);
+                renderChips();
+            };
+            wrap.appendChild(chip);
+        }
+    }
+
+    const PREFS_KEY = 'mindTripleColumn_prefs';
+
+    function loadPrefs() {
+        try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); }
+        catch (e) { return {}; }
+    }
+
+    function tbSuggestionsEnabled() { return loadPrefs().tbSuggestions !== false; }
+
+    function setTbSuggestionsEnabled(on) {
+        const p = loadPrefs();
+        p.tbSuggestions = on;
+        localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+        renderTalkbackSuggestions();
+    }
+
+    function renderTalkbackSuggestions() {
+        const box = document.getElementById('tbSuggestions');
+        box.innerHTML = '';
+        document.getElementById('tbSuggestToggle').checked = tbSuggestionsEnabled();
+        if (!tbSuggestionsEnabled()) {
+            document.getElementById('tbHint').textContent = 'Suggestions are off — answer the thought in your own words.';
+            return;
+        }
+        document.getElementById('tbHint').textContent = 'Tap a starter to add it, then make it your own.';
+        for (const s of suggestTalkbacks([...selected])) {
+            const b = document.createElement('button');
+            b.className = 'tb-suggestion';
+            b.innerHTML = '<span class="tb-add">+</span>' + escapeHtml(s.text);
+            b.onclick = () => {
+                const ta = document.getElementById('inTalkback');
+                ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + s.text;
+                ta.focus();
+            };
+            box.appendChild(b);
+        }
+    }
+
+    function openTalkbackStep() {
+        if (selected.size === 0) { toast('Select at least one distortion'); return; }
+        renderTalkbackSuggestions();
+        document.getElementById('stepTalkback').classList.add('open');
+        document.getElementById('stepTalkback').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function saveEntry() {
+        const thought = document.getElementById('inThought').value.trim();
+        const talkback = document.getElementById('inTalkback').value.trim();
+        if (!thought) { toast('Write the thought first'); return; }
+        if (!talkback) { toast('Write your talk-back — that’s the healing part'); return; }
+
+        const store = loadStore();
+        if (editingId) {
+            const e = store.entries.find(e => e.id === editingId);
+            if (e) {
+                e.situation = document.getElementById('inSituation').value.trim();
+                e.thought = thought;
+                e.distortions = [...selected];
+                e.talkback = talkback;
+            }
+        } else {
+            store.entries.push({
+                id: 'e' + Date.now() + Math.random().toString(36).slice(2, 7),
+                ts: Date.now(),
+                situation: document.getElementById('inSituation').value.trim(),
+                thought,
+                distortions: [...selected],
+                talkback
+            });
+        }
+        saveStore(store);
+        toast(editingId ? 'Entry updated' : 'Saved. Well done — that’s the work. ✓');
+        resetForm();
+        refreshTally();
+    }
+
+    function resetForm() {
+        editingId = null;
+        selected = new Set();
+        suggestedIds = new Set();
+        document.getElementById('inSituation').value = '';
+        document.getElementById('inThought').value = '';
+        document.getElementById('inTalkback').value = '';
+        document.getElementById('tbSuggestions').innerHTML = '';
+        document.getElementById('stepDistortions').classList.remove('open');
+        document.getElementById('stepTalkback').classList.remove('open');
+        document.getElementById('entryFormTitle').textContent = 'New entry';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function editEntry(id) {
+        const store = loadStore();
+        const e = store.entries.find(e => e.id === id);
+        if (!e) return;
+        editingId = id;
+        selected = new Set(e.distortions);
+        suggestedIds = new Set();
+        document.getElementById('inSituation').value = e.situation || '';
+        document.getElementById('inThought').value = e.thought;
+        document.getElementById('inTalkback').value = e.talkback || '';
+        document.getElementById('entryFormTitle').textContent = 'Edit entry';
+        document.getElementById('distortionHint').innerHTML = 'Adjust the selection if needed. Tap <em>i</em> for definitions.';
+        renderChips();
+        document.getElementById('stepDistortions').classList.add('open');
+        renderTalkbackSuggestions();
+        document.getElementById('stepTalkback').classList.add('open');
+        switchView('new');
+    }
+
+    function deleteEntry(id) {
+        if (!confirm('Delete this entry?')) return;
+        const store = loadStore();
+        store.entries = store.entries.filter(e => e.id !== id);
+        saveStore(store);
+        renderHistory();
+        refreshTally();
+        toast('Deleted');
+    }
+
+    /* ================================================================
+       TALLY
+       ================================================================ */
+    function addTally(delta) {
+        const store = loadStore();
+        const k = todayKey();
+        const next = (store.tallies[k] || 0) + delta;
+        if (next < 0) return;
+        store.tallies[k] = next;
+        if (next === 0) delete store.tallies[k];
+        saveStore(store);
+        refreshTally();
+    }
+
+    function refreshTally() {
+        document.getElementById('tallyToday').textContent = countForDay(loadStore(), todayKey());
+    }
+
+    /* ================================================================
+       HISTORY
+       ================================================================ */
+    function renderHistory() {
+        const store = loadStore();
+        const wrap = document.getElementById('historyList');
+        wrap.innerHTML = '';
+        if (store.entries.length === 0) {
+            wrap.innerHTML = '<div class="empty-state">No entries yet.<br>Catch a thought on the New tab and it will show up here.</div>';
+            return;
+        }
+        const groups = {};
+        for (const e of [...store.entries].sort((a, b) => b.ts - a.ts)) {
+            const k = dateKey(e.ts);
+            (groups[k] = groups[k] || []).push(e);
+        }
+        for (const k of Object.keys(groups)) {
+            const g = document.createElement('div');
+            g.className = 'day-group';
+            const total = countForDay(store, k);
+            g.innerHTML = '<h3>' + friendlyDate(k) + ' <span class="day-count">· ' + total + ' thought' + (total === 1 ? '' : 's') + '</span></h3>';
+            for (const e of groups[k]) {
+                const card = document.createElement('div');
+                card.className = 'card entry-card collapsed';
+                const time = new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                card.innerHTML =
+                    '<div class="entry-time">' + time + '</div>' +
+                    '<div class="entry-thought">' + escapeHtml(e.thought) + '</div>' +
+                    '<div class="entry-chips">' + e.distortions.map(id =>
+                        '<span class="chip-static">' + escapeHtml(byId[id] ? byId[id].name : id) + '</span>').join('') + '</div>' +
+                    '<div class="entry-detail">' +
+                        (e.situation ? '<h4>Situation</h4><p>' + escapeHtml(e.situation) + '</p>' : '') +
+                        '<h4>Talk-back</h4><p class="talkback-text">' + escapeHtml(e.talkback || '—') + '</p>' +
+                        '<div class="entry-actions">' +
+                            '<button class="btn small ghost" onclick="event.stopPropagation();editEntry(\'' + e.id + '\')">Edit</button>' +
+                            '<button class="btn small danger" onclick="event.stopPropagation();deleteEntry(\'' + e.id + '\')">Delete</button>' +
+                        '</div>' +
+                    '</div>';
+                card.onclick = () => {
+                    card.classList.toggle('collapsed');
+                    card.classList.toggle('expanded');
+                };
+                g.appendChild(card);
+            }
+            wrap.appendChild(g);
+        }
+    }
+
+    function friendlyDate(key) {
+        const today = todayKey();
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        if (key === today) return 'Today';
+        if (key === dateKey(y.getTime())) return 'Yesterday';
+        const [yy, mm, dd] = key.split('-').map(Number);
+        return new Date(yy, mm - 1, dd).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    /* ================================================================
+       STATS
+       ================================================================ */
+    function renderStats() {
+        const store = loadStore();
+        const today = todayKey();
+
+        // tiles
+        document.getElementById('statToday').textContent = countForDay(store, today);
+        let week = 0;
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(); d.setDate(d.getDate() - i);
+            week += countForDay(store, dateKey(d.getTime()));
+        }
+        document.getElementById('statWeek').textContent = week;
+
+        // streak: consecutive days (ending today or yesterday) with >=1 saved talk-back
+        const daysWithTalkback = new Set(store.entries.filter(e => e.talkback).map(e => dateKey(e.ts)));
+        let streak = 0;
+        const cursor = new Date();
+        if (!daysWithTalkback.has(dateKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
+        while (daysWithTalkback.has(dateKey(cursor.getTime()))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+        document.getElementById('statStreak').textContent = streak;
+
+        // 14-day bar chart
+        const days = [];
+        for (let i = 13; i >= 0; i--) {
+            const d = new Date(); d.setDate(d.getDate() - i);
+            const k = dateKey(d.getTime());
+            days.push({ key: k, day: d.getDate(), count: countForDay(store, k) });
+        }
+        const max = Math.max(1, ...days.map(d => d.count));
+        const barsRow = document.getElementById('barsRow');
+        const labelsRow = document.getElementById('barsLabels');
+        barsRow.innerHTML = ''; labelsRow.innerHTML = '';
+        days.forEach((d, i) => {
+            const col = document.createElement('div');
+            col.className = 'bar-col' + (d.key === today ? ' today' : '');
+            const showLabel = d.count > 0 && (d.count === max || d.key === today);
+            col.innerHTML = (showLabel ? '<div class="bar-toplabel">' + d.count + '</div>' : '') +
+                '<div class="bar' + (d.count === 0 ? ' zero' : '') + '" style="height:' + Math.round(d.count / max * 100) + '%"></div>';
+            col.onclick = () => showChartTip(col, d);
+            barsRow.appendChild(col);
+            const lb = document.createElement('div');
+            lb.className = 'bar-xlabel';
+            lb.textContent = (i % 2 === (days.length - 1) % 2) ? d.day : '';
+            labelsRow.appendChild(lb);
+        });
+
+        // distortion frequency
+        const freq = {};
+        for (const e of store.entries) for (const id of e.distortions) freq[id] = (freq[id] || 0) + 1;
+        const rows = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const list = document.getElementById('freqList');
+        list.innerHTML = rows.length === 0 ? '<div class="empty-state" style="padding:12px">Save a few entries to see your patterns.</div>' : '';
+        const fmax = rows.length ? rows[0][1] : 1;
+        for (const [id, n] of rows) {
+            const row = document.createElement('div');
+            row.className = 'freq-row';
+            row.innerHTML = '<div class="freq-name">' + escapeHtml(byId[id] ? byId[id].name : id) + '</div>' +
+                '<div class="freq-track"><div class="freq-fill" style="width:' + Math.round(n / fmax * 100) + '%"></div></div>' +
+                '<div class="freq-count">' + n + '</div>';
+            list.appendChild(row);
+        }
+    }
+
+    let tipTimer = null;
+    function showChartTip(col, d) {
+        const tip = document.getElementById('chartTooltip');
+        tip.textContent = friendlyDate(d.key) + ': ' + d.count + ' thought' + (d.count === 1 ? '' : 's');
+        tip.style.display = 'block';
+        tip.style.left = (col.offsetLeft + col.offsetWidth / 2) + 'px';
+        tip.style.top = (col.offsetTop - 2) + 'px';
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => { tip.style.display = 'none'; }, 1800);
+    }
+
+    /* ================================================================
+       LEARN
+       ================================================================ */
+    function renderLearn() {
+        const wrap = document.getElementById('learnList');
+        wrap.innerHTML = '<h2 style="margin-bottom:6px">The ten cognitive distortions</h2>' +
+            '<p class="hint">Tap any distortion for its definition and a classic example.</p>';
+        for (const d of DISTORTIONS) {
+            const det = document.createElement('details');
+            det.className = 'learn-item';
+            det.innerHTML = '<summary><span class="num">' + d.num + '</span>' + escapeHtml(d.name) + '</summary>' +
+                '<div class="learn-body">' + escapeHtml(d.def) + '<div class="example">' + escapeHtml(d.example) + '</div></div>';
+            wrap.appendChild(det);
+        }
+    }
+
+    /* ================================================================
+       IMPORT / EXPORT
+       ================================================================ */
+    function exportData() {
+        const blob = new Blob([JSON.stringify(loadStore(), null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'mind-backup-' + todayKey() + '.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    function importData(ev) {
+        const file = ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const incoming = JSON.parse(reader.result);
+                if (!Array.isArray(incoming.entries)) throw new Error('bad format');
+                const store = loadStore();
+                const have = new Set(store.entries.map(e => e.id));
+                let added = 0;
+                for (const e of incoming.entries) {
+                    if (e && e.id && !have.has(e.id)) { store.entries.push(e); added++; }
+                }
+                for (const [k, v] of Object.entries(incoming.tallies || {})) {
+                    store.tallies[k] = Math.max(store.tallies[k] || 0, v);
+                }
+                saveStore(store);
+                renderHistory();
+                refreshTally();
+                toast('Imported ' + added + ' new entr' + (added === 1 ? 'y' : 'ies'));
+            } catch (e) { toast('Could not read that file'); }
+            ev.target.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    /* ================================================================
+       UI PLUMBING
+       ================================================================ */
+    function switchView(name) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById('view-' + name).classList.add('active');
+        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
+        const subs = {
+            new: 'Triple Column — notice, name, talk back',
+            history: 'Your record of thoughts answered',
+            stats: 'Awareness rises, then the count falls',
+            learn: 'Dr. Burns’ cognitive distortions'
+        };
+        document.getElementById('headerSub').textContent = subs[name];
+        if (name === 'history') renderHistory();
+        if (name === 'stats') renderStats();
+        window.scrollTo(0, 0);
+    }
+
+    function openSheet(distortionId) {
+        const d = byId[distortionId];
+        document.getElementById('sheetContent').innerHTML =
+            '<h3>' + d.num + '. ' + escapeHtml(d.name) + '</h3>' +
+            '<p>' + escapeHtml(d.def) + '</p>' +
+            '<p class="example">' + escapeHtml(d.example) + '</p>';
+        document.getElementById('sheetBackdrop').classList.add('open');
+        document.getElementById('sheet').classList.add('open');
+    }
+    function closeSheet() {
+        document.getElementById('sheetBackdrop').classList.remove('open');
+        document.getElementById('sheet').classList.remove('open');
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    /* ================================================================
+       INIT
+       ================================================================ */
+    refreshTally();
+    renderLearn();
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    </script>
+</body>
+</html>
