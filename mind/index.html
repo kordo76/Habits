@@ -145,6 +145,22 @@
         }
         .tb-suggestion:active { background: var(--accent-soft); border-color: var(--accent); }
         .tb-suggestion .tb-add { color: var(--accent-dark); font-weight: 700; margin-right: 6px; }
+        .tb-suggestion.ai { border: 1px solid #cbb8e8; background: #faf7fe; }
+        .tb-suggestion.ai .tb-add { color: #7c5cb8; }
+
+        .ai-row { display: flex; gap: 8px; align-items: center; margin: 4px 0 10px; }
+        .ai-row .btn { flex: 1; }
+        .ai-note { font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+        .ai-error { font-size: 0.78rem; color: var(--danger); margin: 6px 0; }
+
+        select.field {
+            width: 100%; border: 1px solid var(--border); border-radius: 10px;
+            padding: 11px 12px; font-size: 16px; font-family: inherit;
+            background: #fbfdfc; color: var(--ink);
+        }
+        .sheet .field-label { margin-top: 14px; }
+        .sheet ol { padding-left: 20px; font-size: 0.85rem; color: var(--ink-2); margin: 8px 0; }
+        .sheet ol li { margin-bottom: 4px; }
 
         .step { display: none; }
         .step.open { display: block; }
@@ -325,6 +341,11 @@
                     </label>
                 </div>
                 <p class="hint" id="tbHint">Tap a starter to add it, then make it your own.</p>
+                <div class="ai-row" id="aiRow">
+                    <button class="btn ghost" id="btnAskAI" onclick="askAI()">✨ Ask AI for talk-backs</button>
+                    <button class="btn subtle small" onclick="openAiSettings()" aria-label="AI settings" style="min-height:46px">⚙</button>
+                </div>
+                <div class="ai-error" id="aiError" style="display:none"></div>
                 <div id="tbSuggestions"></div>
                 <textarea id="inTalkback" placeholder="Your rational response…"></textarea>
                 <div style="margin-top:12px; display:flex; gap:8px;">
@@ -688,22 +709,186 @@
     function renderTalkbackSuggestions() {
         const box = document.getElementById('tbSuggestions');
         box.innerHTML = '';
+        document.getElementById('aiError').style.display = 'none';
         document.getElementById('tbSuggestToggle').checked = tbSuggestionsEnabled();
         if (!tbSuggestionsEnabled()) {
             document.getElementById('tbHint').textContent = 'Suggestions are off — answer the thought in your own words.';
+            document.getElementById('aiRow').style.display = 'none';
             return;
         }
         document.getElementById('tbHint').textContent = 'Tap a starter to add it, then make it your own.';
+        document.getElementById('aiRow').style.display = 'flex';
         for (const s of suggestTalkbacks([...selected])) {
-            const b = document.createElement('button');
-            b.className = 'tb-suggestion';
-            b.innerHTML = '<span class="tb-add">+</span>' + escapeHtml(s.text);
-            b.onclick = () => {
-                const ta = document.getElementById('inTalkback');
-                ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + s.text;
-                ta.focus();
-            };
-            box.appendChild(b);
+            box.appendChild(makeSuggestionButton(s.text, false));
+        }
+    }
+
+    function makeSuggestionButton(text, isAI) {
+        const b = document.createElement('button');
+        b.className = 'tb-suggestion' + (isAI ? ' ai' : '');
+        b.innerHTML = '<span class="tb-add">' + (isAI ? '✨' : '+') + '</span>' + escapeHtml(text);
+        b.onclick = () => {
+            const ta = document.getElementById('inTalkback');
+            ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + text;
+            ta.focus();
+        };
+        return b;
+    }
+
+    /* ================================================================
+       AI SUGGESTIONS — direct browser call to the Claude API with the
+       user's own key (stored only on this device, never exported).
+       ================================================================ */
+    const AI_MODELS = [
+        ['claude-opus-4-8', 'Best quality — Claude Opus 4.8 (~1 cent per ask)'],
+        ['claude-sonnet-5', 'Balanced — Claude Sonnet 5'],
+        ['claude-haiku-4-5', 'Cheapest — Claude Haiku 4.5 (fraction of a cent)']
+    ];
+
+    const AI_SCHEMA = {
+        type: 'object',
+        properties: {
+            suggestions: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: { text: { type: 'string' } },
+                    required: ['text'],
+                    additionalProperties: false
+                }
+            }
+        },
+        required: ['suggestions'],
+        additionalProperties: false
+    };
+
+    const AI_SYSTEM = [
+        'You are a supportive assistant inside a private CBT journaling app based on',
+        "Dr. David Burns' book Feeling Good. The user has recorded an automatic negative",
+        'thought and identified its cognitive distortions using the Triple Column Technique.',
+        'Write exactly 3 candidate rational responses ("talk-backs") the user could use to',
+        'answer the thought. Rules: write in the first person, as the user talking back to',
+        'their own thought; be compassionate but honest and convincing — a believable',
+        'rebuttal, not a hollow affirmation; ground each response in Burns\' methods',
+        '(examine the evidence, double-standard technique, thinking in shades of gray,',
+        'semantic method, re-attribution, decatastrophizing); make each response specific',
+        'to this exact thought and situation; keep each to 1-2 sentences; never give',
+        'medical advice or diagnoses; respond in the same language the user wrote in.'
+    ].join(' ');
+
+    function openAiSettings() {
+        const prefs = loadPrefs();
+        const opts = AI_MODELS.map(([id, label]) =>
+            '<option value="' + id + '"' + ((prefs.aiModel || AI_MODELS[0][0]) === id ? ' selected' : '') + '>' + label + '</option>').join('');
+        document.getElementById('sheetContent').innerHTML =
+            '<h3>✨ AI talk-back settings</h3>' +
+            '<p>AI suggestions use Anthropic\'s Claude with your own API key. You pay Anthropic directly per use (typically well under 1 cent with Haiku, about 1 cent with Opus).</p>' +
+            '<p><strong>Privacy:</strong> when you tap "Ask AI", the situation, thought and distortions of the current entry are sent to Anthropic\'s API. Everything else stays on your phone. Your key is stored only on this device and is never included in backups.</p>' +
+            '<label class="field-label">To get a key</label>' +
+            '<ol><li>Go to <strong>console.anthropic.com</strong> and create an account</li>' +
+            '<li>Add a small amount of credit (e.g. $5) under Billing</li>' +
+            '<li>Open <strong>API Keys</strong>, create a key, and copy it (starts with sk-ant-)</li></ol>' +
+            '<label class="field-label" for="aiKeyInput">API key</label>' +
+            '<input type="password" id="aiKeyInput" placeholder="sk-ant-..." value="' + escapeHtml(prefs.aiKey || '') + '">' +
+            '<label class="field-label" for="aiModelInput">Model</label>' +
+            '<select class="field" id="aiModelInput">' + opts + '</select>' +
+            '<div style="display:flex;gap:8px;margin-top:16px">' +
+            '<button class="btn block" onclick="saveAiSettings()">Save</button>' +
+            (prefs.aiKey ? '<button class="btn danger" onclick="removeAiKey()">Remove key</button>' : '') +
+            '</div>';
+        document.getElementById('sheetBackdrop').classList.add('open');
+        document.getElementById('sheet').classList.add('open');
+    }
+
+    function saveAiSettings() {
+        const p = loadPrefs();
+        p.aiKey = document.getElementById('aiKeyInput').value.trim();
+        p.aiModel = document.getElementById('aiModelInput').value;
+        localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+        closeSheet();
+        toast(p.aiKey ? 'AI settings saved' : 'Saved (no key set)');
+    }
+
+    function removeAiKey() {
+        const p = loadPrefs();
+        delete p.aiKey;
+        localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+        closeSheet();
+        toast('API key removed');
+    }
+
+    async function askAI() {
+        const prefs = loadPrefs();
+        if (!prefs.aiKey) { openAiSettings(); return; }
+
+        const thought = document.getElementById('inThought').value.trim();
+        if (!thought) { toast('Write the thought first'); return; }
+        const situation = document.getElementById('inSituation').value.trim();
+        const distortionNames = [...selected].map(id => byId[id] ? byId[id].name : id);
+
+        const btn = document.getElementById('btnAskAI');
+        const errBox = document.getElementById('aiError');
+        errBox.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Thinking…';
+
+        try {
+            const res = await fetch('https://api.anthropic.com/v1/messages', {
+                method: 'POST',
+                headers: {
+                    'content-type': 'application/json',
+                    'x-api-key': prefs.aiKey,
+                    'anthropic-version': '2023-06-01',
+                    'anthropic-dangerous-direct-browser-access': 'true'
+                },
+                body: JSON.stringify({
+                    model: prefs.aiModel || AI_MODELS[0][0],
+                    max_tokens: 1000,
+                    system: AI_SYSTEM,
+                    output_config: { format: { type: 'json_schema', schema: AI_SCHEMA } },
+                    messages: [{
+                        role: 'user',
+                        content: (situation ? 'Situation: ' + situation + '\n' : '') +
+                            'Automatic thought: ' + thought + '\n' +
+                            'Identified distortions: ' + (distortionNames.join(', ') || 'not yet identified')
+                    }]
+                })
+            });
+
+            if (!res.ok) {
+                let msg = 'Request failed (' + res.status + ')';
+                try {
+                    const err = await res.json();
+                    if (err.error && err.error.message) msg = err.error.message;
+                } catch (e) { /* keep generic message */ }
+                if (res.status === 401) msg = 'Invalid API key — check it in ⚙ AI settings.';
+                if (res.status === 429) msg = 'Rate limited — wait a moment and try again.';
+                throw new Error(msg);
+            }
+
+            const data = await res.json();
+            if (data.stop_reason === 'refusal') {
+                throw new Error('The AI declined this request. Try the built-in starters instead.');
+            }
+            const textBlock = (data.content || []).find(b => b.type === 'text');
+            const parsed = JSON.parse(textBlock.text);
+            const suggestions = (parsed.suggestions || []).slice(0, 3);
+            if (suggestions.length === 0) throw new Error('No suggestions returned — try again.');
+
+            const box = document.getElementById('tbSuggestions');
+            // remove previous AI suggestions, then insert the new ones on top
+            box.querySelectorAll('.tb-suggestion.ai').forEach(el => el.remove());
+            for (const s of suggestions.reverse()) {
+                box.prepend(makeSuggestionButton(s.text, true));
+            }
+        } catch (e) {
+            errBox.textContent = (navigator.onLine === false)
+                ? 'You appear to be offline — AI needs an internet connection.'
+                : (e.message || 'Something went wrong — try again.');
+            errBox.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '✨ Ask AI for talk-backs';
         }
     }
 
